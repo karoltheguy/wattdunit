@@ -1,6 +1,6 @@
 # 🔍 wattdunit
 
-**Your server is using power. Wattdunit finds out who did it.**
+**You don't need a kilowatt or power meter to monitor your power usage through Home Assistant.**
 
 [![container](https://github.com/karoltheguy/wattdunit/actions/workflows/container.yml/badge.svg)](https://github.com/karoltheguy/wattdunit/actions/workflows/container.yml)
 
