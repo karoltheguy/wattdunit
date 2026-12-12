@@ -3,7 +3,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends hdparm \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY pyproject.toml .
+COPY pyproject.toml LICENSE ./
 COPY wattdunit wattdunit
 RUN pip install --no-cache-dir .
 ENV PYTHONUNBUFFERED=1 \

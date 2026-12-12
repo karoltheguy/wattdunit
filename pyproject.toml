@@ -2,6 +2,8 @@
 name = "wattdunit"
 version = "0.1.0"
 description = "Reports a Linux server's power use to Home Assistant"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["paho-mqtt>=2.1,<3"]
 

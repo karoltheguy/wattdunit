@@ -244,3 +244,9 @@ docker build -t ghcr.io/karoltheguy/wattdunit:latest .       # build the image l
 
 Every push to `main` is tested and published as `latest`. Tags such as `v1.0.0` publish versioned
 images.
+
+## License
+
+Copyright (C) 2026 karoltheguy. Licensed under the [GNU General Public License v3.0](LICENSE): you
+may use, change and share it, but if you distribute it or a modified version, you must do so under
+the same license and make the source code available. It comes without any warranty.

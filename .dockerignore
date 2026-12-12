@@ -1,4 +1,5 @@
 *
 !wattdunit
 !pyproject.toml
+!LICENSE
 **/__pycache__
