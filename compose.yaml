@@ -1,0 +1,23 @@
+services:
+  wattdunit:
+    image: ghcr.io/karoltheguy/wattdunit:latest
+    container_name: wattdunit
+    restart: unless-stopped
+    network_mode: host  # gives us the server's hostname, and reaches a broker on localhost
+    read_only: true
+    volumes:
+      - ./config.toml:/config.toml:ro
+      # Docker and Podman hide the CPU power counters in the container's own /sys.
+      - /sys:/host/sys:ro
+      # Only used to ask hard drives whether they are spun down.
+      - /dev:/host/dev:ro
+    device_cgroup_rules:
+      - "b 8:* r"   # sda to sdp
+      - "b 65:* r"  # sdq to sdaf
+    cap_drop: [ALL]
+    cap_add:
+      - DAC_READ_SEARCH  # read config.toml when only its owner may
+      - SYS_RAWIO        # ask a drive for its power mode
+    security_opt:
+      - no-new-privileges
+      - label=disable  # SELinux (Fedora, RHEL) blocks /dev otherwise; no effect elsewhere

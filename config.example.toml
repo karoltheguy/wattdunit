@@ -1,0 +1,40 @@
+# Only the MQTT host is required. Everything else is detected or has a default.
+
+[mqtt]
+host = "192.168.1.10"                  # an IP address: .local names often fail in containers
+# port = 1883
+username = ""
+password = ""
+# tls = false
+# ca_file = ""                         # only for a private CA; mount it in the container too
+# discovery_prefix = "homeassistant"
+
+[server]
+# name = "my-server"                   # device name in Home Assistant; default: hostname
+# interval = 10                        # seconds, 1 to 60
+
+# What the sensors cannot see: motherboard, RAM, fans, network cards...
+# total = (cpu + memory + gpu + drives + base_watts) / psu_efficiency
+# base_watts = 25
+# psu_efficiency = 0.9
+
+# Only used when the CPU has no power counter (most ARM boards and virtual machines).
+# [cpu]
+# idle_watts = 10
+# max_watts = 65
+
+# [gpu]
+# exclude = ["0000:03:00.0"]           # ids from the detect command
+# include_integrated = false           # AMD integrated graphics are already in the CPU value
+
+# Replace the typical values with your drive's datasheet. 'match' is compared with the kernel
+# name, model and id from the detect command, and accepts * wildcards.
+# [[drive]]
+# match = "WDC WD40*"
+# standby_watts = 0.8
+# idle_watts = 5.0
+# active_watts = 7.5
+#
+# [[drive]]
+# match = "sdb"
+# exclude = true

@@ -1,0 +1,12 @@
+# Adds NVIDIA cards. Needs the NVIDIA Container Toolkit on the server.
+services:
+  wattdunit:
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
