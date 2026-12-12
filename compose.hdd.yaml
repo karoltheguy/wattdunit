@@ -1,0 +1,14 @@
+# Optional: detects hard drives that are spun down. Without it they count as idle.
+# This gives the container raw access to every sd* drive, enough to read or damage all data on
+# them. Only add it if you accept that.
+services:
+  wattdunit:
+    volumes:
+      - /dev:/host/dev:ro
+    device_cgroup_rules:
+      - "b 8:* r"   # sda to sdp
+      - "b 65:* r"  # sdq to sdaf
+    cap_add:
+      - SYS_RAWIO  # ask a drive for its power mode
+    security_opt:
+      - label=disable  # SELinux (Fedora, RHEL) blocks /dev otherwise; no effect elsewhere

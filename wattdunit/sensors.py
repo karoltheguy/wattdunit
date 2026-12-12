@@ -260,10 +260,13 @@ class Sampler:
             load = min(1.0, max(0.0, load))
 
         state = f"{load:.0%} load"
-        if hdd and not touched and self._is_spun_down(block):
-            watts, state = standby, "spun down"
-        else:
-            watts = idle + (active - idle) * load
+        watts = idle + (active - idle) * load
+        if hdd and not touched:
+            spun_down = self._is_spun_down(block)
+            if spun_down:
+                watts, state = standby, "spun down"
+            elif spun_down is None:
+                state += ", spin-down not checked"
         return Reading("drives", id, f"{model or 'Drive'} ({block.name})", watts, ESTIMATED,
                        f"{kind}, {state}")
 
@@ -284,14 +287,17 @@ class Sampler:
         label = f'HDD {"2.5" if small else "3.5"}" {rpm if rpm > 1 else "unknown"} rpm'
         return label, profile
 
-    def _is_spun_down(self, block: Path) -> bool:
-        """Asks for the power mode, which does not wake the drive."""
+    def _is_spun_down(self, block: Path) -> bool | None:
+        """Asks for the power mode, which does not wake the drive. None: no answer."""
         if "/usb" in str(block.resolve()):
-            return False  # many USB bridges handle this command badly
+            return None  # many USB bridges handle this command badly
         try:
-            return "standby" in self.run("hdparm", "-C", str(self.dev / block.name))
+            answer = self.run("hdparm", "-C", str(self.dev / block.name))
         except (OSError, subprocess.SubprocessError):
-            return False
+            return None
+        if "standby" in answer:
+            return True
+        return False if "active" in answer or "idle" in answer else None
 
 
 def summarize(readings: list[Reading], cfg: Config) -> dict[str, tuple[str, float | None]]:

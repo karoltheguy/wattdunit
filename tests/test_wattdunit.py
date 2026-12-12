@@ -197,3 +197,16 @@ def test_base_watts_and_psu_efficiency(machine):
 def test_bad_config_is_rejected(data):
     with pytest.raises(ConfigError):
         parse(data)
+
+
+def test_unquoted_password_is_not_shown():
+    with pytest.raises(ConfigError) as error:
+        parse({"mqtt": {"password": 48151623}})
+    assert "48151623" not in str(error.value)
+
+
+def test_failed_spin_down_check_is_visible(machine):
+    machine.disk("sda", rotational=1, rpm=7200, form=2)
+    s = machine.sampler()
+    drive = next(r for r in s.sample() if r.category == "drives")
+    assert drive.watts == 5.0 and "spin-down not checked" in drive.note

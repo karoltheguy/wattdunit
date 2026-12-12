@@ -75,7 +75,8 @@ def _build(cls, data, where):
         else:
             ok = isinstance(value, expected)
         if not ok:
-            raise ConfigError(f"{where} {key} has the wrong type: {value!r}")
+            # Leave the value out: it may be a password that was not quoted.
+            raise ConfigError(f"{where} {key} has the wrong type: {type(value).__name__}")
         if key.endswith("_watts") and value < 0:
             raise ConfigError(f"{where} {key} must not be negative")
     return cls(**data)
@@ -112,5 +113,8 @@ def load(path) -> Config:
             return parse(tomllib.load(f))
     except tomllib.TOMLDecodeError as e:
         raise ConfigError(f"{path}: {e}") from e
+    except PermissionError as e:
+        raise ConfigError(f"cannot read {path}: permission denied. "
+                          "For the container, run: sudo chown root config.toml") from e
     except OSError as e:
         raise ConfigError(f"cannot read {path}: {e.strerror}") from e

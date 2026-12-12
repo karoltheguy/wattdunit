@@ -55,6 +55,13 @@ Images are built for `amd64` and `arm64`.
 2. Set the MQTT `host`, `username` and `password` in `config.toml`. Use an IP address as `host`:
    names ending in `.local` often do not resolve inside containers.
 
+   Then make root its owner. The container runs as root but without the right to read other users'
+   private files:
+
+   ```sh
+   sudo chown root config.toml
+   ```
+
 3. Check what is detected. This does not contact the broker:
 
    ```sh
@@ -134,8 +141,7 @@ Drives rarely report their power, so typical values, in watts, are scaled by act
 | SD/eMMC | | 0.1 | 0.5 |
 
 Hard drives scale with the time they are busy, SSDs with throughput and IOPS. A hard drive with no
-activity is asked whether it is spun down, which does not wake it. SAS and USB hard drives do not
-support that check here and count as idle.
+activity counts as idle, unless you turn on [spin-down detection](#spin-down-detection).
 
 For better numbers, use your drive's datasheet values. One entry covers every drive of that model:
 
@@ -147,11 +153,26 @@ idle_watts = 3.3
 active_watts = 4.8
 ```
 
+### Spin-down detection
+
+A spun-down hard drive uses about 3 to 4 W less than an idle one. Wattdunit can ask a drive for its
+state, which does not wake it. This is off by default because it needs raw drive access: **anyone
+who took over the container could read or damage all data on your `sd*` drives.**
+
+If your drives spin down and you accept that, download [`compose.hdd.yaml`](compose.hdd.yaml) next
+to `compose.yaml` and add it to each command:
+
+```sh
+sudo docker compose -f compose.yaml -f compose.hdd.yaml up -d
+```
+
+SAS and USB hard drives do not support the check here and always count as idle.
+
 ## Container access
 
-The container is not privileged. It gets `/sys` and `/dev` read-only, and may open only `sd*`
-drives, read-only. `SYS_RAWIO` is needed for the spin-down check. Without hard drives you can remove
-`SYS_RAWIO`, the `/dev` volume and `device_cgroup_rules`.
+By default the container runs as root with every Linux capability dropped and a read-only
+filesystem. From the server it sees `/sys` (read-only), `config.toml` and the host network. It has
+no access to your drives' contents.
 
 ## Development
 
