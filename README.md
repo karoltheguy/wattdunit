@@ -120,10 +120,17 @@ It starts again at boot. Run either the container or the service on a server, no
 - **See what is detected:**
   `sudo /opt/wattdunit/venv/bin/wattdunit detect -c /etc/wattdunit/config.toml`
 - **Update:** `git pull`, then `sudo ./install.sh`. Your settings are kept.
-- **Uninstall:** `sudo systemctl disable --now wattdunit`, then delete `/opt/wattdunit`,
-  `/etc/wattdunit` and `/etc/systemd/system/wattdunit.service`.
+- **Remove:** see [Uninstall](#uninstall).
 
-The service has no drive access, so hard drives that are spun down count as idle.
+### Spun-down hard drives
+
+Install `hdparm` and the service also detects hard drives that are asleep. This is done by a second
+service, `wattdunit-drives`, which has raw drive access but no network. It asks inactive drives for
+their state every 30 seconds, which does not wake them, and leaves the answers in a file for the
+main service, which has no drive access itself.
+
+If it gets no answer, the drive counts as idle. That is always so for SAS and USB hard drives. To
+turn the check off, run `sudo systemctl disable --now wattdunit-drives`; updates leave it off.
 
 ## Sensors
 
@@ -166,7 +173,8 @@ Drives rarely report their power, so typical values, in watts, are scaled by act
 | SD/eMMC | | 0.1 | 0.5 |
 
 Hard drives scale with the time they are busy, SSDs with throughput and IOPS. A hard drive with no
-activity counts as idle, unless you turn on [spin-down detection](#spin-down-detection).
+activity counts as idle, unless it is known to be asleep: the systemd service
+[detects that](#spun-down-hard-drives), and for the container [it is optional](#spin-down-detection-in-the-container).
 
 For better numbers, use your drive's datasheet values. One entry covers every drive of that model:
 
@@ -178,7 +186,7 @@ idle_watts = 3.3
 active_watts = 4.8
 ```
 
-### Spin-down detection
+### Spin-down detection in the container
 
 A spun-down hard drive uses about 3 to 4 W less than an idle one. Wattdunit can ask a drive for its
 state, which does not wake it. This is off by default because it needs raw drive access: **anyone
@@ -192,6 +200,30 @@ sudo docker compose -f compose.yaml -f compose.hdd.yaml up -d
 ```
 
 SAS and USB hard drives do not support the check here and always count as idle.
+
+## Uninstall
+
+**The systemd service:**
+
+```sh
+sudo systemctl disable --now wattdunit wattdunit-drives
+sudo rm /etc/systemd/system/wattdunit.service /etc/systemd/system/wattdunit-drives.service
+sudo systemctl daemon-reload
+sudo rm -r /opt/wattdunit   # the program and its private Python
+sudo rm -r /etc/wattdunit   # your settings, including the MQTT password
+```
+
+**The container**, from the folder with `compose.yaml`:
+
+```sh
+sudo docker compose down --rmi all
+```
+
+Then delete that folder, which holds your `config.toml`.
+
+**In Home Assistant**, the device stays behind as *unavailable*. Open it under **Settings > Devices &
+services > MQTT** and choose **Delete** from its menu. If you made an MQTT user only for wattdunit,
+delete that too.
 
 ## Container access
 

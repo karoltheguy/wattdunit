@@ -1,7 +1,7 @@
 [Unit]
 Description=Report power use to Home Assistant
 Wants=network-online.target
-After=network-online.target
+After=network-online.target wattdunit-drives.service
 
 [Service]
 ExecStart=/opt/wattdunit/venv/bin/wattdunit run -c /etc/wattdunit/config.toml
@@ -12,10 +12,14 @@ RestartSec=10
 CapabilityBoundingSet=
 NoNewPrivileges=yes
 ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
 ProtectHome=yes
 PrivateTmp=yes
 DevicePolicy=closed
 DeviceAllow=char-nvidia* rw
+# No Unix sockets: root could use them to ask systemd to start something with more access.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK
 
 [Install]
 WantedBy=multi-user.target

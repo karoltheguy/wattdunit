@@ -1,0 +1,23 @@
+[Unit]
+Description=Watch which hard drives are spun down, for wattdunit
+
+[Service]
+ExecStart=/opt/wattdunit/venv/bin/wattdunit drives
+Restart=always
+RestartSec=30
+RuntimeDirectory=wattdunit
+
+# Has raw access to sd* drives, so it gets no network and nothing else.
+PrivateNetwork=yes
+CapabilityBoundingSet=CAP_SYS_RAWIO
+DevicePolicy=closed
+DeviceAllow=block-sd r
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

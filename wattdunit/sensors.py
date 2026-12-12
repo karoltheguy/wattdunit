@@ -2,12 +2,12 @@
 
 import csv
 import subprocess
-import time
 from dataclasses import dataclass
 from fnmatch import fnmatch
 from pathlib import Path
 
 from .config import Config
+from .drives import ask_spun_down, boot_time, read_answer, run_command
 
 MEASURED = "measured"
 ESTIMATED = "estimated"
@@ -56,24 +56,20 @@ def _explain(e: Exception) -> str:
     return getattr(e, "strerror", None) or str(e)
 
 
-def _run(*cmd: str) -> str:
-    return subprocess.run(
-        cmd, capture_output=True, text=True, timeout=15, check=True, stdin=subprocess.DEVNULL
-    ).stdout
-
-
 class Sampler:
     """Most values are averages since the previous sample, so call sample() once to prime it."""
 
     def __init__(self, cfg: Config, sys_root="/sys", proc_root="/proc", dev_root="/dev",
-                 run=_run, clock=lambda: time.clock_gettime(time.CLOCK_BOOTTIME)):
+                 run=run_command, clock=boot_time, drives_file="/run/wattdunit/drives.json"):
         self.cfg = cfg
         self.sys = Path(sys_root)
         self.proc = Path(proc_root)
         self.dev = Path(dev_root)
         self.run = run
         self.clock = clock
+        self.drives_file = Path(drives_file)
         self._previous = {}
+        self._last_activity = {}
 
     def sample(self) -> list[Reading]:
         return [*self._cpu(), *self._gpu_sysfs(), *self._gpu_nvidia(), *self._drives()]
@@ -261,6 +257,8 @@ class Sampler:
 
         state = f"{load:.0%} load"
         watts = idle + (active - idle) * load
+        if touched:
+            self._last_activity[block.name] = self.clock()
         if hdd and not touched:
             spun_down = self._is_spun_down(block)
             if spun_down:
@@ -288,16 +286,10 @@ class Sampler:
         return label, profile
 
     def _is_spun_down(self, block: Path) -> bool | None:
-        """Asks for the power mode, which does not wake the drive. None: no answer."""
-        if "/usb" in str(block.resolve()):
-            return None  # many USB bridges handle this command badly
-        try:
-            answer = self.run("hdparm", "-C", str(self.dev / block.name))
-        except (OSError, subprocess.SubprocessError):
-            return None
-        if "standby" in answer:
-            return True
-        return False if "active" in answer or "idle" in answer else None
+        """From the drive service if it runs, otherwise by asking the drive. None: unknown."""
+        answer = read_answer(self.drives_file, block.name, self.clock(),
+                             self._last_activity.get(block.name, 0))
+        return ask_spun_down(block, self.dev, self.run) if answer is None else answer
 
 
 def summarize(readings: list[Reading], cfg: Config) -> dict[str, tuple[str, float | None]]:

@@ -6,14 +6,26 @@ import sys
 import threading
 
 from .config import Config, ConfigError, load
+from .drives import DriveWatcher
 from .sensors import Sampler, summarize
 
 log = logging.getLogger("wattdunit")
 
 
+SYS = os.environ.get("WATTDUNIT_SYS", "/sys")
+DEV = os.environ.get("WATTDUNIT_DEV", "/dev")
+DRIVES_FILE = os.environ.get("WATTDUNIT_DRIVES", "/run/wattdunit/drives.json")
+
+
 def make_sampler(cfg: Config) -> Sampler:
-    return Sampler(cfg, sys_root=os.environ.get("WATTDUNIT_SYS", "/sys"),
-                   dev_root=os.environ.get("WATTDUNIT_DEV", "/dev"))
+    return Sampler(cfg, sys_root=SYS, dev_root=DEV, drives_file=DRIVES_FILE)
+
+
+def stop_on_signal() -> threading.Event:
+    stop = threading.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: stop.set())
+    return stop
 
 
 def detect(cfg: Config, seconds: float):
@@ -40,10 +52,7 @@ def run(cfg: Config):
 
     if not cfg.mqtt.host:
         raise ConfigError("set the MQTT broker address: host under [mqtt]")
-    stop = threading.Event()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(sig, lambda *_: stop.set())
-
+    stop = stop_on_signal()
     sampler = make_sampler(cfg)
     publisher = Publisher(cfg)
     publisher.start()
@@ -66,13 +75,17 @@ def run(cfg: Config):
 
 def main():
     parser = argparse.ArgumentParser(prog="wattdunit")
-    parser.add_argument("command", choices=["run", "detect"], nargs="?", default="run",
-                        help="run: publish to Home Assistant; detect: print what is found and exit")
+    parser.add_argument("command", choices=["run", "detect", "drives"], nargs="?", default="run",
+                        help="run: publish to Home Assistant; detect: print what is found and exit; "
+                             "drives: only watch which hard drives are spun down")
     parser.add_argument("-c", "--config", default=os.environ.get("WATTDUNIT_CONFIG", "config.toml"))
     parser.add_argument("-s", "--seconds", type=float, default=3, help="how long detect measures")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     try:
+        if args.command == "drives":
+            DriveWatcher(DRIVES_FILE, sys_root=SYS, dev_root=DEV).loop(stop_on_signal())
+            return
         cfg = load(args.config)
         if args.command == "detect":
             detect(cfg, args.seconds)

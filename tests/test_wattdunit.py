@@ -1,6 +1,7 @@
 import pytest
 
 from wattdunit.config import ConfigError, parse
+from wattdunit.drives import DriveWatcher
 from wattdunit.sensors import Sampler, summarize
 
 
@@ -54,7 +55,7 @@ class Machine:
     def sampler(self, **config):
         self.cfg = parse(config)
         s = Sampler(self.cfg, self.root / "sys", self.root / "proc", "/dev", self.run,
-                    lambda: self.now)
+                    lambda: self.now, self.root / "drives.json")
         s.sample()
         self.now += 10
         return s
@@ -210,3 +211,64 @@ def test_failed_spin_down_check_is_visible(machine):
     s = machine.sampler()
     drive = next(r for r in s.sample() if r.category == "drives")
     assert drive.watts == 5.0 and "spin-down not checked" in drive.note
+
+
+@pytest.fixture
+def watched(machine):
+    """A hard drive, the drive service, and a main service that cannot ask the drive itself."""
+    machine.disk("sda", rotational=1, rpm=7200, form=2)
+    machine.disk("sdb")  # an SSD is never asked
+    answers = {"hdparm": " drive state is:  standby\n"}
+    asked = []
+
+    def ask(*cmd):
+        asked.append(cmd[-1])
+        return answers["hdparm"]
+
+    watcher = DriveWatcher(machine.root / "drives.json", machine.root / "sys", "/dev", ask,
+                           lambda: machine.now)
+    sampler = machine.sampler()
+    return machine, watcher, sampler, asked
+
+
+def hdd(sampler):
+    return watts(sampler, "drives")["naa.sda"]
+
+
+def test_drive_service_reports_spun_down_drive(watched):
+    machine, watcher, sampler, asked = watched
+    watcher.check()
+    assert asked == ["/dev/sda"]
+    assert hdd(sampler) == 0.8
+
+
+def test_old_answer_from_drive_service_falls_back_to_idle(watched):
+    machine, watcher, sampler, _ = watched
+    watcher.check()
+    machine.now += 91
+    assert hdd(sampler) == 5.0
+
+
+def test_drive_that_woke_up_after_the_answer_is_not_spun_down(watched):
+    machine, watcher, sampler, asked = watched
+    watcher.check()
+    machine.now += 10
+    machine.io("sda", reads=5)
+    assert hdd(sampler) == 5.0
+    machine.now += 10
+    assert hdd(sampler) == 5.0  # quiet again, but the answer predates the activity
+
+    machine.now += 10
+    asked.clear()
+    watcher.check()
+    assert asked == []  # it worked since the last check, so it is not asked
+    machine.now += 30
+    watcher.check()
+    assert asked == ["/dev/sda"] and hdd(sampler) == 0.8
+
+
+@pytest.mark.parametrize("content", ["", "{}", "[]", '{"time": "x", "spun_down": {"sda": true}}'])
+def test_damaged_drive_file_falls_back_to_idle(watched, content):
+    machine, _, sampler, _ = watched
+    machine.write("drives.json", content)
+    assert hdd(sampler) == 5.0
