@@ -4,7 +4,7 @@
 
 [![container](https://github.com/karoltheguy/wattdunit/actions/workflows/container.yml/badge.svg)](https://github.com/karoltheguy/wattdunit/actions/workflows/container.yml)
 
-Wattdunit is a small container that reports a Linux server's power use, in watts, to
+Wattdunit is a small service that reports a Linux server's power use, in watts, to
 [Home Assistant](https://www.home-assistant.io/). It finds the CPUs, GPUs and drives by itself, and
 the sensors appear in Home Assistant through MQTT discovery. No smart plug needed.
 
@@ -115,8 +115,6 @@ sudo systemctl restart wattdunit
 sudo journalctl -u wattdunit
 ```
 
-It starts again at boot. Run either the container or the service on a server, not both.
-
 - **See what is detected:**
   `sudo /opt/wattdunit/venv/bin/wattdunit detect -c /etc/wattdunit/config.toml`
 - **Update:** `git pull`, then `sudo ./install.sh`. Your settings are kept.
@@ -137,8 +135,7 @@ turn the check off, run `sudo systemctl disable --now wattdunit-drives`; updates
 There is one sensor for total power and one each for CPU, memory, GPU and drives, where present.
 If there are several devices of one kind, each also gets its own sensor.
 
-If a device is found but cannot be read, its sensor and the total show *unknown* instead of a
-total that is too low.
+If a device is found but cannot be read, its sensor and the total show *unknown*.
 
 For the Energy dashboard, which counts kWh, add an *Integral* helper in Home Assistant on the total
 power sensor, with metric prefix `k` and time unit hours.
@@ -148,10 +145,10 @@ power sensor, with metric prefix `k` and time unit hours.
 Only the MQTT settings are required. [`config.example.toml`](config.example.toml) describes every
 option.
 
-### Getting the total closer to the wall
+### Getting more accuracy
 
-By default the total is only the parts listed above. The motherboard, fans and power supply losses
-cannot be read by software. To include them, set these under `[server]`:
+The motherboard, fans and power supply losses cannot be read by software. 
+To include them, set these under `[server]`:
 
 - `psu_efficiency`: about 0.85 to 0.92 for most supplies
 - `base_watts`: with a plug-in meter and the server idle,
@@ -176,7 +173,7 @@ Hard drives scale with the time they are busy, SSDs with throughput and IOPS. A 
 activity counts as idle, unless it is known to be asleep: the systemd service
 [detects that](#spun-down-hard-drives), and for the container [it is optional](#spin-down-detection-in-the-container).
 
-For better numbers, use your drive's datasheet values. One entry covers every drive of that model:
+For better numbers, use your drive's datasheet values:
 
 ```toml
 [[drive]]
@@ -213,7 +210,7 @@ sudo rm -r /opt/wattdunit   # the program and its private Python
 sudo rm -r /etc/wattdunit   # your settings, including the MQTT password
 ```
 
-**The container**, from the folder with `compose.yaml`:
+**The container** from the folder with `compose.yaml`:
 
 ```sh
 sudo docker compose down --rmi all
@@ -230,20 +227,6 @@ delete that too.
 By default the container runs as root with every Linux capability dropped and a read-only
 filesystem. From the server it sees `/sys` (read-only), `config.toml` and the host network. It has
 no access to your drives' contents.
-
-## Development
-
-Needs Python 3.11 or newer.
-
-```sh
-pip install . pytest
-python3 -m pytest
-sudo python3 -B -m wattdunit detect -c config.example.toml   # run without a container
-docker build -t ghcr.io/karoltheguy/wattdunit:latest .       # build the image locally
-```
-
-Every push to `main` is tested and published as `latest`. Tags such as `v1.0.0` publish versioned
-images.
 
 ## License
 
