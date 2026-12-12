@@ -1,4 +1,4 @@
 *
 !wattdunit
-!requirements.txt
+!pyproject.toml
 **/__pycache__

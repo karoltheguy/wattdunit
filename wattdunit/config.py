@@ -115,6 +115,6 @@ def load(path) -> Config:
         raise ConfigError(f"{path}: {e}") from e
     except PermissionError as e:
         raise ConfigError(f"cannot read {path}: permission denied. "
-                          "For the container, run: sudo chown root config.toml") from e
+                          "Run with sudo; for the container, also run: sudo chown root config.toml") from e
     except OSError as e:
         raise ConfigError(f"cannot read {path}: {e.strerror}") from e

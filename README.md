@@ -38,7 +38,7 @@ simulated hardware only; reports are welcome.
 
 You need:
 
-- Docker with Compose on the server, or [Podman](#podman)
+- Docker with Compose on the server, or [Podman](#podman), or [no container at all](#without-a-container)
 - an MQTT broker connected to Home Assistant, such as the Mosquitto add-on with the MQTT integration
 
 Images are built for `amd64` and `arm64`.
@@ -99,6 +99,31 @@ at boot once this service is enabled (Fedora shown):
 sudo dnf install podman-compose
 sudo systemctl enable podman-restart.service
 ```
+
+## Without a container
+
+For servers with systemd. The installed Python version does not matter: the script makes a venv in
+`/opt/wattdunit` with its own Python, downloaded by [uv](https://docs.astral.sh/uv/). It needs `git`
+and `curl`.
+
+```sh
+git clone https://github.com/karoltheguy/wattdunit.git
+cd wattdunit
+sudo ./install.sh
+sudo nano /etc/wattdunit/config.toml   # set the MQTT host, username and password
+sudo systemctl restart wattdunit
+sudo journalctl -u wattdunit
+```
+
+It starts again at boot. Run either the container or the service on a server, not both.
+
+- **See what is detected:**
+  `sudo /opt/wattdunit/venv/bin/wattdunit detect -c /etc/wattdunit/config.toml`
+- **Update:** `git pull`, then `sudo ./install.sh`. Your settings are kept.
+- **Uninstall:** `sudo systemctl disable --now wattdunit`, then delete `/opt/wattdunit`,
+  `/etc/wattdunit` and `/etc/systemd/system/wattdunit.service`.
+
+The service has no drive access, so hard drives that are spun down count as idle.
 
 ## Sensors
 
@@ -179,7 +204,7 @@ no access to your drives' contents.
 Needs Python 3.11 or newer.
 
 ```sh
-pip install -r requirements.txt pytest
+pip install . pytest
 python3 -m pytest
 sudo python3 -B -m wattdunit detect -c config.example.toml   # run without a container
 docker build -t ghcr.io/karoltheguy/wattdunit:latest .       # build the image locally

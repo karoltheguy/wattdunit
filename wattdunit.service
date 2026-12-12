@@ -1,0 +1,21 @@
+[Unit]
+Description=Report power use to Home Assistant
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/opt/wattdunit/venv/bin/wattdunit run -c /etc/wattdunit/config.toml
+Restart=always
+RestartSec=10
+
+# Runs as root, which the CPU power counters require, but with everything else taken away.
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+DevicePolicy=closed
+DeviceAllow=char-nvidia* rw
+
+[Install]
+WantedBy=multi-user.target
