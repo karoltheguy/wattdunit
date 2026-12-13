@@ -1,4 +1,4 @@
-# 🔍 wattdunit
+# <img width="100" align="center" alt="kilowatt" src="https://github.com/user-attachments/assets/43990b1f-442f-4047-a13e-7241a2a11e2c" /> wattdunit
 
 **You don't need a kilowatt or power meter to monitor your power usage through Home Assistant.**
 
