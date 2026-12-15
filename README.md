@@ -200,27 +200,30 @@ SAS and USB hard drives do not support the check here and always count as idle.
 
 ## Uninstall
 
-**The systemd service:**
+**The systemd service**, from the folder you installed it from:
 
 ```sh
-sudo systemctl disable --now wattdunit wattdunit-drives
-sudo rm /etc/systemd/system/wattdunit.service /etc/systemd/system/wattdunit-drives.service
-sudo systemctl daemon-reload
-sudo rm -r /opt/wattdunit   # the program and its private Python
-sudo rm -r /etc/wattdunit   # your settings, including the MQTT password
+sudo ./uninstall.sh
 ```
 
-**The container** from the folder with `compose.yaml`:
+This stops and removes the services, the program and its private Python, and removes the server's
+device and sensors from Home Assistant. Your settings stay in `/etc/wattdunit`, so a later install
+picks them up. To remove them too, which includes the MQTT password, run
+`sudo ./uninstall.sh --purge`.
+
+**The container**, from the folder with `compose.yaml`:
 
 ```sh
-sudo docker compose down --rmi all
+sudo docker compose down
+sudo docker compose run --rm wattdunit forget   # removes the device from Home Assistant
+sudo docker image rm ghcr.io/karoltheguy/wattdunit
 ```
 
 Then delete that folder, which holds your `config.toml`.
 
-**In Home Assistant**, the device stays behind as *unavailable*. Open it under **Settings > Devices &
-services > MQTT** and choose **Delete** from its menu. If you made an MQTT user only for wattdunit,
-delete that too.
+If the device cannot be removed automatically, for example because the broker cannot be reached,
+delete it under **Settings > Devices & services > MQTT**. If you made an MQTT user only for
+wattdunit, delete that too.
 
 ## Container access
 

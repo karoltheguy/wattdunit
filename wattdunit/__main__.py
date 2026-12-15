@@ -75,9 +75,10 @@ def run(cfg: Config):
 
 def main():
     parser = argparse.ArgumentParser(prog="wattdunit")
-    parser.add_argument("command", choices=["run", "detect", "drives"], nargs="?", default="run",
+    parser.add_argument("command", choices=["run", "detect", "drives", "forget"], nargs="?", default="run",
                         help="run: publish to Home Assistant; detect: print what is found and exit; "
-                             "drives: only watch which hard drives are spun down")
+                             "drives: only watch which hard drives are spun down; "
+                             "forget: remove this server from Home Assistant")
     parser.add_argument("-c", "--config", default=os.environ.get("WATTDUNIT_CONFIG", "config.toml"))
     parser.add_argument("-s", "--seconds", type=float, default=3, help="how long detect measures")
     args = parser.parse_args()
@@ -89,6 +90,14 @@ def main():
         cfg = load(args.config)
         if args.command == "detect":
             detect(cfg, args.seconds)
+        elif args.command == "forget":
+            from .mqtt import ForgetError, forget
+            try:
+                count = forget(cfg)
+            except ForgetError as e:
+                sys.exit(f"could not remove it from Home Assistant: {e}")
+            print(f"Removed {cfg.server.name} from Home Assistant ({count} retained messages)."
+                  if count else f"Home Assistant had nothing from {cfg.server.name}.")
         else:
             run(cfg)
     except ConfigError as e:
